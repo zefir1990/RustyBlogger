@@ -697,6 +697,7 @@ pub struct HomeItem {
 
 pub struct HomePage {
     pub site_title: String,
+    pub site_mirrors: Option<String>,
     pub selected_language: String,
     pub default_language: String,
     pub categories: Vec<String>,
@@ -711,6 +712,7 @@ pub struct HomePage {
 
 pub struct PostPage {
     pub site_title: String,
+    pub site_mirrors: Option<String>,
     pub selected_language: String,
     pub categories: Vec<String>,
     pub base_url: String,
@@ -719,6 +721,7 @@ pub struct PostPage {
 
 pub struct MessagePage {
     pub site_title: String,
+    pub site_mirrors: Option<String>,
     pub selected_language: String,
     pub categories: Vec<String>,
     pub base_url: String,
@@ -728,6 +731,7 @@ pub struct MessagePage {
 
 pub struct LanguagesPage {
     pub site_title: String,
+    pub site_mirrors: Option<String>,
     pub selected_language: String,
     pub categories: Vec<String>,
     pub base_url: String,
@@ -861,7 +865,10 @@ pub fn render_home(page: &HomePage) -> String {
         published_date: None,
     });
     render_layout(
-        &page.site_title,
+        SiteIdentity {
+            title: &page.site_title,
+            mirrors: page.site_mirrors.as_deref(),
+        },
         &page.selected_language,
         &page.categories,
         &active_categories,
@@ -1041,7 +1048,10 @@ pub fn render_post(page: &PostPage) -> String {
         published_date,
     });
     render_layout(
-        &page.site_title,
+        SiteIdentity {
+            title: &page.site_title,
+            mirrors: page.site_mirrors.as_deref(),
+        },
         &page.selected_language,
         &page.categories,
         &page.post.categories,
@@ -1072,7 +1082,10 @@ pub fn render_message(page: &MessagePage) -> String {
         published_date: None,
     });
     render_layout(
-        &page.site_title,
+        SiteIdentity {
+            title: &page.site_title,
+            mirrors: page.site_mirrors.as_deref(),
+        },
         &page.selected_language,
         &page.categories,
         &[],
@@ -1130,7 +1143,10 @@ pub fn render_languages(page: &LanguagesPage) -> String {
         published_date: None,
     });
     render_layout(
-        &page.site_title,
+        SiteIdentity {
+            title: &page.site_title,
+            mirrors: page.site_mirrors.as_deref(),
+        },
         &page.selected_language,
         &page.categories,
         &[],
@@ -1299,8 +1315,13 @@ fn open_graph_locale(language: &str) -> &'static str {
     }
 }
 
+struct SiteIdentity<'a> {
+    title: &'a str,
+    mirrors: Option<&'a str>,
+}
+
 fn render_layout(
-    site_title: &str,
+    site_identity: SiteIdentity<'_>,
     selected_language: &str,
     categories: &[String],
     active_categories: &[String],
@@ -1338,7 +1359,7 @@ fn render_layout(
         html,
         "<!doctype html><html lang=\"{}\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/><base target=\"_blank\"/>{head}<link rel=\"stylesheet\" href=\"/assets/style.css?v={stylesheet_version}\"/></head><body><header class=\"site-header\"><a class=\"site-title\" href=\"/\" target=\"_self\">{}</a><div class=\"site-actions\"><nav class=\"category-nav\" aria-label=\"{}\">{category_buttons}</nav><nav class=\"language-switcher\" aria-label=\"{}\"><a class=\"language-toggle\" href=\"/languages?next={}\" hreflang=\"{}\" title=\"{}\" aria-label=\"{}\" target=\"_self\"><span class=\"language-flag\" aria-hidden=\"true\"><img src=\"{}\" alt=\"\" width=\"24\" height=\"18\"/></span></a></nav></div></header>",
         escape_html(selected_language),
-        escape_html(site_title),
+        escape_html(site_identity.title),
         escape_html(categories_label(selected_language)),
         escape_html(choose_language_label(selected_language)),
         urlencoding::encode(next_path),
@@ -1360,10 +1381,18 @@ fn render_layout(
         "{blog}",
         "<a href=\"https://zefir1990.space/posts/zefir1990\">zefir1990.space/posts/zefir1990</a>",
     );
-    let _ = write!(
-        html,
-        "</header><main>{content}</main><footer><p>{powered_by}</p><p>{author_by}</p></footer>"
-    );
+    let footer = match site_identity
+        .mirrors
+        .filter(|mirrors| !mirrors.trim().is_empty())
+    {
+        Some(mirrors) => {
+            let mirrors_line =
+                footer_mirrors_label(selected_language).replace("{mirrors}", &escape_html(mirrors));
+            format!("<footer><p>{powered_by}</p><p>{author_by}</p><p>{mirrors_line}</p></footer>")
+        }
+        None => format!("<footer><p>{powered_by}</p><p>{author_by}</p></footer>"),
+    };
+    let _ = write!(html, "</header><main>{content}</main>{footer}");
     let warning = gdpr_warning_text(selected_language);
     let copy_code_labels = copy_code_labels(selected_language);
     let copy_code_script = COPY_CODE_SCRIPT_TEMPLATE
@@ -1624,6 +1653,20 @@ fn footer_author_label(language: &str) -> &'static str {
         "pt" => "Autor: {blog}",
         "hi" => "लेखक: {blog}",
         _ => "Author: {blog}",
+    }
+}
+
+fn footer_mirrors_label(language: &str) -> &'static str {
+    match language {
+        "ru" => "Зеркала: {mirrors}",
+        "zh" => "镜像：{mirrors}",
+        "de" => "Spiegel: {mirrors}",
+        "ja" => "ミラー: {mirrors}",
+        "fr" => "Miroirs : {mirrors}",
+        "es" => "Espejos: {mirrors}",
+        "pt" => "Espelhos: {mirrors}",
+        "hi" => "मिरर: {mirrors}",
+        _ => "Mirrors: {mirrors}",
     }
 }
 

@@ -39,12 +39,14 @@ pub struct ServeOptions {
     pub media_directory: PathBuf,
     pub bind_address: String,
     pub site_title: Option<String>,
+    pub site_mirrors: Option<String>,
 }
 
 #[derive(Clone)]
 struct AppState {
     repository: Arc<dyn BlogRepository>,
     site_title: Arc<str>,
+    site_mirrors: Option<Arc<str>>,
     default_language: Arc<str>,
     languages: Arc<Vec<LanguageRecord>>,
     categories: Arc<Vec<String>>,
@@ -198,6 +200,7 @@ pub async fn serve(options: ServeOptions) -> Result<()> {
     let state = AppState {
         repository,
         site_title: Arc::from(site_title),
+        site_mirrors: options.site_mirrors.as_deref().map(Arc::from),
         default_language: Arc::from(default_language),
         languages: Arc::new(languages),
         categories: Arc::new(categories),
@@ -303,6 +306,7 @@ async fn post_page(
     };
     let page = PostPage {
         site_title: state.site_title.as_ref().to_string(),
+        site_mirrors: state.site_mirrors.as_deref().map(str::to_string),
         selected_language: requested_language,
         categories: (*state.categories).clone(),
         base_url,
@@ -383,6 +387,7 @@ fn render_message_page(
 ) -> Response {
     let page = MessagePage {
         site_title: state.site_title.as_ref().to_string(),
+        site_mirrors: state.site_mirrors.as_deref().map(str::to_string),
         selected_language: selected_language.to_string(),
         categories: (*state.categories).clone(),
         base_url: base_url.to_string(),
@@ -428,6 +433,7 @@ async fn languages_page(
     let selected_language = resolve_language(&state, &language_query, &headers);
     let page = LanguagesPage {
         site_title: state.site_title.as_ref().to_string(),
+        site_mirrors: state.site_mirrors.as_deref().map(str::to_string),
         selected_language,
         categories: (*state.categories).clone(),
         base_url: request_base_url(&headers),
@@ -644,6 +650,7 @@ fn build_home_page(
         .collect();
     Ok(HomePage {
         site_title: state.site_title.as_ref().to_string(),
+        site_mirrors: state.site_mirrors.as_deref().map(str::to_string),
         selected_language: selected_language.to_string(),
         default_language: state.default_language.as_ref().to_string(),
         categories: (*state.categories).clone(),

@@ -26,3 +26,6 @@ rustc-ice-*.txt
 # RustyBlogger database files
 *.redb
 *.redb.lock
+
+# Local environment configuration
+.env

@@ -21,6 +21,7 @@ async fn main() {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+    let _ = dotenvy::dotenv();
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Serve(command) => run_serve(command).await,
@@ -45,11 +46,16 @@ async fn run_serve(command: ServeCommand) -> Result<i32> {
             command.media_directory.display()
         );
     }
+    let site_mirrors = std::env::var("SITE_MIRRORS")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
     serve(ServeOptions {
         database_path: command.database,
         media_directory: command.media_directory,
         bind_address: command.bind_address,
         site_title: command.site_title,
+        site_mirrors,
     })
     .await?;
     Ok(0)
